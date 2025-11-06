@@ -1,0 +1,244 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Routing Challenge – Skor & Timer (Topologi Bu Putri)</title>
+<style>
+  :root { --ink:#0f172a; --muted:#64748b; --brand:#2563eb; --ok:#16a34a; --bad:#dc2626; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, Noto Sans, sans-serif; background:#f8fafc; color:var(--ink); }
+  header { background:#fff; border-bottom:1px solid #e5e7eb; padding:16px 20px; position:sticky; top:0; z-index:10; }
+  header h1 { margin:0; font-size:1.25rem; }
+  header p { margin:4px 0 0; color:#475569; font-size:.95rem; }
+  main { max-width:1100px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+  .card { background:#fff; border:1px solid #e5e7eb; border-radius:14px; padding:16px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .row > * { flex: 1 1 auto; }
+  input[type="text"] { padding:10px 12px; border-radius:10px; border:1px solid #cbd5e1; }
+  button { padding:10px 14px; border-radius:10px; border:1px solid #d1d5db; background:#111827; color:#fff; cursor:pointer; }
+  button.secondary { background:#fff; color:#111827; }
+  .pill { display:inline-block; padding:6px 10px; border-radius:999px; background:#eef2ff; color:#1e3a8a; border:1px solid #c7d2fe; font-weight:600; }
+  .topology img { width:100%; height:auto; border-radius:10px; border:1px solid #e5e7eb; }
+  .flex { display:flex; gap:16px; flex-wrap:wrap; }
+  .dropzone { flex:1 1 320px; border:2px dashed #94a3b8; border-radius:12px; padding:12px; min-height:160px; }
+  .dropzone h3 { margin:0 0 6px; font-size:1rem; color:#334155; }
+  .cards { display:grid; gap:8px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .chip { user-select:none; padding:10px 12px; border-radius:12px; border:1px solid #c7d2fe; background:#eef2ff; color:#1e3a8a; cursor:grab; }
+  .chip.locked { opacity:.5; cursor:not-allowed; }
+  .chip:active { cursor:grabbing; }
+  .toast { margin-top:10px; padding:10px 12px; border-radius:10px; display:none; }
+  .toast.ok { display:block; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; }
+  .toast.bad { display:block; background:#fef2f2; color:#7f1d1d; border:1px solid #fecaca; }
+  .hint { color:#475569; font-size:.95rem; }
+  footer { text-align:center; color:#64748b; padding:12px 0 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 Routing Challenge – Skor & Timer</h1>
+  <p>Topologi: 2 Router (WAN–R1–R2–LAN) • Guru: <b>Bu Putri, S.Pd</b> • Kelas: <b>XI TJKT 1</b></p>
+</header>
+
+<main>
+  <section class="card">
+    <h2 style="margin-top:0">Identitas & Pengaturan</h2>
+    <div class="row">
+      <input id="studentName" type="text" placeholder="Nama Siswa (wajib)">
+      <input id="studentClass" type="text" placeholder="Kelas (opsional, default: XI TJKT 1)" value="XI TJKT 1">
+      <input id="timerInput" type="text" placeholder="Durasi (detik) – default 300">
+      <button id="btnStart">▶️ Mulai</button>
+      <span id="timer" class="pill">⏱ 05:00</span>
+      <span id="score" class="pill">🏆 Skor: 0</span>
+    </div>
+    <p class="hint">Tips: Bisa set durasi via URL, misal <code>?t=420</code> (7 menit). Nilai maksimal 100.</p>
+  </section>
+
+  <section class="card topology">
+    <h2 style="margin-top:0">Topologi Acuan</h2>
+    <img src="topologi.png" alt="Topologi 2 Router (WAN, R1, R2, LAN)">
+    <ul class="hint">
+      <li><b>R1:</b> Eth1→WAN, Eth2 <code>10.10.10.1/30</code>, Eth3 <code>192.168.10.1/24</code></li>
+      <li><b>R2:</b> Eth1 <code>10.10.10.2/30</code>, Eth2 <code>192.168.20.1/24</code></li>
+      <li><b>Client R1:</b> <code>192.168.10.10/24</code> (GW <code>192.168.10.1</code>)</li>
+      <li><b>Client R2:</b> <code>192.168.20.10/24</code> (GW <code>192.168.20.1</code>)</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">Langkah – Tentukan Routing</h2>
+    <p class="hint">Seret kartu perintah di bawah ke router yang sesuai, lalu tekan <b>Periksa Routing</b>.</p>
+    <div class="flex">
+      <div class="dropzone" id="zoneR1">
+        <h3>Router R1</h3>
+        <p class="hint">Rute untuk mencapai LAN R2.</p>
+      </div>
+      <div class="dropzone" id="zoneR2">
+        <h3>Router R2</h3>
+        <p class="hint">Rute untuk mencapai LAN R1.</p>
+      </div>
+    </div>
+
+    <div style="margin-top:10px">
+      <div class="cards" id="cards">
+        <div class="chip locked" draggable="true" data-type="r1ok">
+          dst-address=192.168.20.0/24 • gateway=10.10.10.2
+        </div>
+        <div class="chip locked" draggable="true" data-type="r2ok">
+          dst-address=192.168.10.0/24 • gateway=10.10.10.1
+        </div>
+        <div class="chip locked" draggable="true" data-type="wrongA">
+          dst-address=10.10.10.0/30 • gateway=192.168.10.1
+        </div>
+        <div class="chip locked" draggable="true" data-type="wrongB">
+          dst-address=192.168.30.0/24 • gateway=10.10.10.1
+        </div>
+        <div class="chip locked" draggable="true" data-type="wrongC">
+          dst-address=192.168.20.0/24 • gateway=10.10.10.1
+        </div>
+        <div class="chip locked" draggable="true" data-type="wrongD">
+          dst-address=192.168.10.0/24 • gateway=10.10.10.2
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:8px">
+        <button id="btnCheck" class="secondary" disabled>✅ Periksa Routing</button>
+        <button id="btnReset" class="secondary" disabled>↺ Reset</button>
+      </div>
+      <div id="toast" class="toast">placeholder</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">Bonus – Pertanyaan Konsep</h2>
+    <p class="hint">Pilih pernyataan yang benar.</p>
+    <label><input type="radio" name="mcq" value="a" disabled> Default gateway Client R1 adalah <code>10.10.10.1</code>.</label><br/>
+    <label><input type="radio" name="mcq" value="b" disabled> Router R1 butuh rute menuju <code>192.168.20.0/24</code> via <code>10.10.10.2</code>.</label><br/>
+    <label><input type="radio" name="mcq" value="c" disabled> Router R2 tidak perlu rute menuju <code>192.168.10.0/24</code>.</label><br/>
+    <div class="row" style="margin-top:8px">
+      <button id="btnMCQ" class="secondary" disabled>Cek Jawaban Bonus</button>
+    </div>
+    <div id="toastMCQ" class="toast">placeholder</div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">Kirim Nilai</h2>
+    <div class="row">
+      <button id="btnFinish" class="secondary" disabled>📝 Selesai & Hitung Nilai</button>
+      <button id="btnDownload" class="secondary" disabled>⬇️ Download CSV</button>
+      <span id="finalInfo" class="pill">Belum selesai</span>
+    </div>
+    <p class="hint">CSV berisi: nama, kelas, skor, waktu_terpakai_detik, timestamp, percobaan_routing, jawaban_mcq.</p>
+  </section>
+</main>
+
+<footer>© 2025 • Routing Challenge • MikroTik Routing Statis 2 Router</footer>
+
+<script>
+  // Utils
+  function qs(sel){ return document.querySelector(sel); }
+  function qsa(sel){ return Array.from(document.querySelectorAll(sel)); }
+  function showToast(id, ok, msg) { const t = qs('#'+id); t.className = 'toast ' + (ok ? 'ok':'bad'); t.textContent = msg; }
+
+  // State
+  let dragEl=null, started=false, initTime=300, timeLeft=300, timerId=null, score=0, attempts=0, mcqAns="";
+
+  // URL timer parameter (?t=420)
+  try {
+    const p = new URLSearchParams(window.location.search);
+    const t = parseInt(p.get('t')); if(!isNaN(t) && t>0) { initTime=t; timeLeft=t; }
+  } catch(e){}
+
+  function fmt(sec){ const m = String(Math.floor(sec/60)).padStart(2,'0'); const s=String(sec%60).padStart(2,'0'); return m+':'+s; }
+  function updateTimerPill(){ qs('#timer').textContent = '⏱ ' + fmt(timeLeft); }
+  updateTimerPill();
+
+  // Lock/Unlock UI
+  function setLocked(lock){
+    qsa('.chip').forEach(c=>c.classList.toggle('locked', lock));
+    qsa('input[name="mcq"]').forEach(i=>i.disabled = lock);
+    qs('#btnCheck').disabled = lock;
+    qs('#btnReset').disabled = lock;
+    qs('#btnMCQ').disabled = lock;
+    qs('#btnFinish').disabled = lock;
+  }
+
+  setLocked(true);
+
+  // Start
+  qs('#btnStart').addEventListener('click', ()=>{
+    const name = qs('#studentName').value.trim();
+    if(!name){ alert('Isi nama siswa terlebih dahulu.'); return; }
+    const tin = parseInt(qs('#timerInput').value);
+    if(!isNaN(tin) && tin>0) { initTime=tin; timeLeft=tin; }
+    updateTimerPill();
+
+    started = true; setLocked(false);
+    qs('#btnStart').disabled = true;
+    timerId = setInterval(()=>{
+      timeLeft--; updateTimerPill();
+      if(timeLeft<=0){ clearInterval(timerId); autoFinish('⏰ Waktu habis. Nilai dihitung dari jawaban terakhir.'); }
+    }, 1000);
+  });
+
+  // Drag & Drop
+  document.addEventListener('dragstart', e => { const el = e.target.closest('.chip'); if(!el || el.classList.contains('locked')) return; dragEl = el; e.dataTransfer.setData('text/plain', el.dataset.type); });
+  document.addEventListener('dragend', () => dragEl=null);
+  qsa('.dropzone').forEach(zone=>{
+    zone.addEventListener('dragover', e => e.preventDefault());
+    zone.addEventListener('drop', e => { e.preventDefault(); if(!dragEl) return; zone.appendChild(dragEl); });
+  });
+
+  // Check routing
+  qs('#btnCheck').addEventListener('click', ()=>{
+    attempts++;
+    const r1 = qsa('#zoneR1 .chip').some(c => c.dataset.type==='r1ok');
+    const r2 = qsa('#zoneR2 .chip').some(c => c.dataset.type==='r2ok');
+    if(r1 && r2){ showToast('toast', true, '✅ Routing sudah TEPAT. +60 poin'); score = Math.max(score, 60); qs('#score').textContent = '🏆 Skor: ' + score; }
+    else { showToast('toast', false, '❌ Belum tepat. Pastikan rute yang benar ditempatkan di router yang sesuai.'); }
+  });
+
+  qs('#btnReset').addEventListener('click', ()=>{
+    const pool = qs('#cards');
+    qsa('#zoneR1 .chip, #zoneR2 .chip').forEach(ch => pool.appendChild(ch));
+    showToast('toast', false, '');
+  });
+
+  // MCQ
+  qs('#btnMCQ').addEventListener('click', ()=>{
+    const r = qs('input[name="mcq"]:checked');
+    if(!r){ showToast('toastMCQ', false, 'Pilih salah satu jawaban dulu.'); return; }
+    mcqAns = r.value;
+    if(r.value==='b'){ showToast('toastMCQ', true, '✅ Benar! +40 poin'); score = Math.max(score, (score>=60?100:40)); }
+    else { showToast('toastMCQ', false, '❌ Kurang tepat.'); }
+    qs('#score').textContent = '🏆 Skor: ' + score;
+  });
+
+  function autoFinish(msg){ showToast('toast', false, msg); finish(); }
+
+  // Finish & download CSV
+  qs('#btnFinish').addEventListener('click', ()=>finish());
+
+  function finish(){
+    if(!started) return;
+    setLocked(true);
+    clearInterval(timerId);
+    const name = qs('#studentName').value.trim();
+    const kelas = qs('#studentClass').value.trim()||'XI TJKT 1';
+    const used = initTime - timeLeft;
+    const ts = new Date().toISOString();
+    const dataLine = `"${name}","${kelas}",${score},${used},${attempts},"${mcqAns}","${ts}"\n`;
+
+    qs('#finalInfo').textContent = `Nama: ${name} • Skor: ${score} • Waktu: ${used} dtk`;
+
+    const csvHead = "nama,kelas,skor,waktu_detik,percobaan_routing,jawaban_mcq,timestamp\n";
+    const blob = new Blob([csvHead + dataLine], {type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'nilai_routing_'+name.replace(/\s+/g,'_')+'.csv';
+    qs('#btnDownload').onclick = () => a.click();
+    qs('#btnDownload').disabled = false;
+  }
+</script>
+</body>
+</html>
